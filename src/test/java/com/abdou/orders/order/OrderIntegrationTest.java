@@ -213,6 +213,50 @@ class OrderIntegrationTest {
     }
 
     @Test
+    @DisplayName("l'inscription refuse un nom absent ou trop court")
+    void inscription_exige_un_nom() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"sansnom@example.com","password":"motdepasse123"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.details[0].field").value("fullName"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"A","email":"nomcourt@example.com","password":"motdepasse123"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    @DisplayName("le nom du client est renvoyé à l'inscription et dans ses commandes")
+    void le_nom_est_renvoye() throws Exception {
+        Long productId = createProduct("Lampe", "15.00", 3);
+
+        String registration = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"Awa Diallo","email":"awa@example.com","password":"motdepasse123"}"""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.fullName").value("Awa Diallo"))
+                .andReturn().getResponse().getContentAsString();
+
+        String token = objectMapper.readTree(registration).get("token").asText();
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderBody(productId, 1)))
+                .andExpect(status().isCreated())
+                // L'ADMIN voit toutes les commandes : il lui faut le nom du client.
+                .andExpect(jsonPath("$.userFullName").value("Awa Diallo"))
+                .andExpect(jsonPath("$.userEmail").value("awa@example.com"));
+    }
+
+    @Test
     @DisplayName("une route protégée sans jeton renvoie 401 au format ApiError")
     void sans_jeton_401() throws Exception {
         mockMvc.perform(get("/api/orders"))
@@ -300,7 +344,8 @@ class OrderIntegrationTest {
         String response = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"motdepasse123"}""".formatted(email)))
+                                {"fullName":"Client de test","email":"%s","password":"motdepasse123"}"""
+                                .formatted(email)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
 
@@ -311,7 +356,8 @@ class OrderIntegrationTest {
         String response = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"motdepasse123"}""".formatted(email)))
+                                {"fullName":"Client de test","email":"%s","password":"motdepasse123"}"""
+                                .formatted(email)))
                 .andReturn().getResponse().getContentAsString();
 
         return objectMapper.readTree(response).get("user").get("id").asLong();

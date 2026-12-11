@@ -67,8 +67,8 @@ class OrderServiceTest {
     @BeforeEach
     void setUp() {
         client = user(1L, "client@example.com", Role.USER);
-        clientPrincipal = new UserPrincipal(1L, "client@example.com", "hash", Role.USER);
-        adminPrincipal = new UserPrincipal(99L, "admin@example.com", "hash", Role.ADMIN);
+        clientPrincipal = new UserPrincipal(1L, "client@example.com", "hash", Role.USER, "Jean Client");
+        adminPrincipal = new UserPrincipal(99L, "admin@example.com", "hash", Role.ADMIN, "Administrateur");
         clavier = product(10L, "Clavier", "49.90", 5);
         souris = product(20L, "Souris", "19.90", 3);
     }
@@ -305,7 +305,7 @@ class OrderServiceTest {
     }
 
     private static User user(Long id, String email, Role role) {
-        User user = new User(email, "hash", role);
+        User user = new User(email, "hash", role, "Jean Client");
         ReflectionTestUtils.setField(user, "id", id);
         return user;
     }

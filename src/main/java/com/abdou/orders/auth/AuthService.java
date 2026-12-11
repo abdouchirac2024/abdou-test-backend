@@ -51,8 +51,8 @@ public class AuthService {
 
         // Le mot de passe en clair ne quitte jamais cette méthode : seul le
         // hash BCrypt est transmis à l'entité, et donc à la base.
-        User user = userRepository.save(
-                new User(email, passwordEncoder.encode(request.password()), Role.USER));
+        User user = userRepository.save(new User(
+                email, passwordEncoder.encode(request.password()), Role.USER, request.fullName().trim()));
 
         return buildResponse(UserPrincipal.from(user));
     }
@@ -73,7 +73,8 @@ public class AuthService {
 
     private AuthResponse buildResponse(UserPrincipal principal) {
         String token = jwtService.generateToken(principal);
-        UserResponse user = new UserResponse(principal.getId(), principal.getUsername(), principal.getRole());
+        UserResponse user = new UserResponse(
+                principal.getId(), principal.getFullName(), principal.getUsername(), principal.getRole());
         return AuthResponse.of(token, jwtService.getExpirationMs(), user);
     }
 

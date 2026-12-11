@@ -37,13 +37,14 @@ public class JwtService {
         this.expirationMs = expirationMs;
     }
 
-    /** Le sujet du jeton est l'email ; le rôle y est ajouté pour le frontend. */
+    /** Le sujet du jeton est l'email ; le rôle et le nom y sont ajoutés pour le frontend. */
     public String generateToken(UserPrincipal principal) {
         Date now = new Date();
 
         return Jwts.builder()
                 .subject(principal.getUsername())
                 .claim("role", principal.getRole().name())
+                .claim("name", principal.getFullName())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(signingKey)

@@ -60,7 +60,8 @@ public class DataInitializer implements ApplicationRunner {
             return;
         }
 
-        userRepository.save(new User(email, passwordEncoder.encode(adminPassword), Role.ADMIN));
+        userRepository.save(
+                new User(email, passwordEncoder.encode(adminPassword), Role.ADMIN, "Administrateur"));
         log.info("Compte administrateur créé : {}", email);
     }
 }

@@ -22,16 +22,23 @@ public class UserPrincipal implements UserDetails {
     private final String email;
     private final String password;
     private final Role role;
+    private final String fullName;
 
-    public UserPrincipal(Long id, String email, String password, Role role) {
+    public UserPrincipal(Long id, String email, String password, Role role, String fullName) {
         this.id = id;
         this.email = email;
         this.password = password;
         this.role = role;
+        this.fullName = fullName;
     }
 
     public static UserPrincipal from(User user) {
-        return new UserPrincipal(user.getId(), user.getEmail(), user.getPassword(), user.getRole());
+        return new UserPrincipal(
+                user.getId(), user.getEmail(), user.getPassword(), user.getRole(), user.getFullName());
+    }
+
+    public String getFullName() {
+        return fullName;
     }
 
     public Long getId() {

@@ -8,12 +8,13 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Vue d'une commande. L'email du client est inclus parce que l'ADMIN voit
- * toutes les commandes et doit savoir de qui elles viennent.
+ * Vue d'une commande. Le nom et l'email du client sont inclus parce que
+ * l'ADMIN voit toutes les commandes et doit savoir de qui elles viennent.
  */
 public record OrderResponse(
         Long id,
         Long userId,
+        String userFullName,
         String userEmail,
         OrderStatus status,
         BigDecimal total,
@@ -26,6 +27,7 @@ public record OrderResponse(
         return new OrderResponse(
                 order.getId(),
                 order.getUser().getId(),
+                order.getUser().getFullName(),
                 order.getUser().getEmail(),
                 order.getStatus(),
                 order.getTotal(),

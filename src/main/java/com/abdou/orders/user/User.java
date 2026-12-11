@@ -22,6 +22,10 @@ public class User {
     @Column(nullable = false, unique = true, length = 180)
     private String email;
 
+    /** Nom affiché dans l'interface et dans les commandes vues par l'ADMIN. */
+    @Column(name = "full_name", nullable = false, length = 120)
+    private String fullName;
+
     /** Toujours un hash BCrypt, jamais le mot de passe en clair. */
     @Column(nullable = false, length = 100)
     private String password;
@@ -41,10 +45,11 @@ public class User {
     protected User() {
     }
 
-    public User(String email, String password, Role role) {
+    public User(String email, String password, Role role, String fullName) {
         this.email = email;
         this.password = password;
         this.role = role;
+        this.fullName = fullName;
     }
 
     /** La date de création est posée une seule fois, juste avant l'INSERT. */
@@ -59,6 +64,10 @@ public class User {
 
     public String getEmail() {
         return email;
+    }
+
+    public String getFullName() {
+        return fullName;
     }
 
     public String getPassword() {

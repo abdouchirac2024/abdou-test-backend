@@ -8,9 +8,9 @@ import com.abdou.orders.user.User;
  * on expose un DTO plutôt que l'entité pour ne jamais sérialiser ce champ
  * par accident.
  */
-public record UserResponse(Long id, String email, Role role) {
+public record UserResponse(Long id, String fullName, String email, Role role) {
 
     public static UserResponse from(User user) {
-        return new UserResponse(user.getId(), user.getEmail(), user.getRole());
+        return new UserResponse(user.getId(), user.getFullName(), user.getEmail(), user.getRole());
     }
 }

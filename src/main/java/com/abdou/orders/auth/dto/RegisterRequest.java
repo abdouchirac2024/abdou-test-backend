@@ -11,6 +11,11 @@ import jakarta.validation.constraints.Size;
  */
 public record RegisterRequest(
 
+        @Schema(example = "Abdou Chirac")
+        @NotBlank(message = "Le nom est obligatoire")
+        @Size(min = 2, max = 120, message = "Le nom doit faire entre 2 et 120 caractères")
+        String fullName,
+
         @Schema(example = "client@example.com")
         @NotBlank(message = "L'email est obligatoire")
         @Email(message = "L'email n'est pas valide")
