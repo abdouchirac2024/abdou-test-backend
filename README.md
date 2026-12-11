@@ -194,6 +194,16 @@ d'erreur.
 
 - Mots de passe hachés avec **BCrypt**, jamais sérialisés : les contrôleurs renvoient
   des DTO, pas les entités.
+- **Limitation des tentatives d'authentification** : au-delà de 10 essais par quart
+  d'heure et par origine, l'API répond `429` avec un en-tête `Retry-After`. Le compte
+  se fait par **origine et non par compte** : verrouiller un compte après N échecs
+  transformerait l'attaque en déni de service, il suffirait de saisir de mauvais mots
+  de passe sur l'adresse d'un client pour l'empêcher de se connecter. Une
+  authentification réussie remet le compteur à zéro.
+- **Mots de passe faibles refusés** : huit caractères ne suffisent pas, « motdepasse »
+  en fait dix. Sont rejetés les mots de passe les plus courants et ceux contenant la
+  partie gauche de l'email. Pas d'exigence de majuscules et de symboles, qui pousse
+  surtout à écrire « Password1! » sans gagner en résistance.
 - L'inscription force le rôle `USER`. Le rôle `ADMIN` ne s'obtient que par les
   variables d'environnement au démarrage — pas de route d'élévation de rôle, pas
   d'administrateur en dur dans une migration.
@@ -237,8 +247,19 @@ pouvoir faire tomber l'API.
 - **Couverture de tests concentrée sur les commandes**, conformément au sujet. Les
   produits et l'authentification sont couverts par les tests d'intégration, mais pas
   par des tests unitaires dédiés.
-- **Pas de limitation de débit** sur `/api/auth/login`, qui serait nécessaire en
-  production contre les attaques par force brute.
+- **La limitation de tentatives vit en mémoire.** Avec plusieurs instances de l'API,
+  chacune aurait son compteur et la limite réelle serait multipliée d'autant. Il
+  faudrait alors un stockage partagé (Redis) ou une limitation au niveau de la
+  passerelle. Pour un service unique, c'est suffisant et sans dépendance ajoutée.
+- **Pas de vérification d'adresse email** à l'inscription : on peut créer un compte
+  avec l'adresse de quelqu'un d'autre. Cela suppose un service d'envoi de courriels.
+- **Un jeton ne peut pas être révoqué.** Un JWT sans état reste valide jusqu'à son
+  expiration : la déconnexion ne fait qu'effacer le jeton côté navigateur. Un jeton
+  volé resterait utilisable une heure. Une liste de révocation ou des jetons de
+  rafraîchissement demanderaient un stockage côté serveur.
+- **La liste des mots de passe courants est courte et figée.** En production, elle
+  serait remplacée par un corpus de mots de passe compromis interrogé par préfixe de
+  hash, pour ne jamais transmettre le mot de passe lui-même.
 
 ---
 
