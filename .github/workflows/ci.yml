@@ -1,0 +1,56 @@
+name: CI
+
+# Sur les pushes et les pull requests vers main : on vérifie que le projet
+# compile et que les tests passent avant toute fusion.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-et-tests:
+    name: Build et tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          # Met en cache le dépôt Maven local : les dépendances ne sont pas
+          # retéléchargées à chaque exécution.
+          cache: maven
+
+      - name: Compiler et lancer les tests
+        # Les tests d'intégration démarrent un PostgreSQL via Testcontainers.
+        # Docker est déjà disponible sur les runners ubuntu-latest, aucun
+        # service à déclarer ici.
+        run: ./mvnw -B verify
+
+      - name: Publier le rapport de tests
+        # S'exécute même quand les tests échouent, sinon le rapport qui
+        # explique l'échec ne serait jamais publié.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-surefire
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+  image-docker:
+    name: Build de l'image Docker
+    runs-on: ubuntu-latest
+    # Inutile de construire l'image si les tests sont rouges.
+    needs: build-et-tests
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que le Dockerfile construit
+        # On construit sans publier : le but est de détecter un Dockerfile
+        # cassé avant le déploiement sur Render.
+        run: docker build -t abdou-orders-api:ci .
