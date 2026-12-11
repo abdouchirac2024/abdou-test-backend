@@ -15,7 +15,7 @@ services:
   api:
     build: .
     depends_on:
-      # L'API attend que Postgres reponde, sinon Flyway echoue au demarrage.
+      # L'API attend que Postgres réponde, sinon Flyway échoue au démarrage.
       db: { condition: service_healthy }
     environment:
       DB_URL: jdbc:postgresql://db:5432/${DB_NAME}
