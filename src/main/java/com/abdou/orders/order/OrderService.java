@@ -1,6 +1,7 @@
 package com.abdou.orders.order;
 
 import com.abdou.orders.common.exception.InsufficientStockException;
+import com.abdou.orders.common.exception.InvalidOrderStateException;
 import com.abdou.orders.common.exception.ResourceNotFoundException;
 import com.abdou.orders.order.dto.CreateOrderRequest;
 import com.abdou.orders.order.dto.OrderItemRequest;
@@ -87,6 +88,46 @@ public class OrderService {
         }
 
         return OrderResponse.from(orderRepository.save(order));
+    }
+
+    /**
+     * Annule une commande et remet les quantités en stock, dans la même
+     * transaction que le changement de statut : il est impossible que le
+     * statut passe à ANNULEE sans que le stock revienne, ou l'inverse.
+     *
+     * <p>Seule une commande EN_ATTENTE est annulable. Une commande PAYEE a
+     * donné lieu à un encaissement : la remettre en stock ici reviendrait à
+     * rendre la marchandise sans rembourser, ce qui relève d'un
+     * remboursement et non d'une annulation. Une commande déjà ANNULEE ne
+     * doit pas pouvoir recréditer le stock une seconde fois.
+     *
+     * <p>Les produits sont rechargés avec un verrou pessimiste pour la même
+     * raison qu'à la création : deux écritures simultanées sur le même stock
+     * doivent se mettre en file.
+     */
+    @Transactional
+    public OrderResponse cancel(Long orderId) {
+        Order order = orderRepository.findWithItemsById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Commande", orderId));
+
+        if (order.getStatus() != OrderStatus.EN_ATTENTE) {
+            throw new InvalidOrderStateException(
+                    "Seule une commande EN_ATTENTE peut être annulée ; celle-ci est %s"
+                            .formatted(order.getStatus()));
+        }
+
+        Map<Long, Integer> quantities = new LinkedHashMap<>();
+        for (OrderItem item : order.getItems()) {
+            quantities.merge(item.getProduct().getId(), item.getQuantity(), Integer::sum);
+        }
+
+        List<Long> productIds = quantities.keySet().stream().sorted().toList();
+        for (Product product : productRepository.findAllByIdForUpdate(productIds)) {
+            product.increaseStock(quantities.get(product.getId()));
+        }
+
+        order.setStatus(OrderStatus.ANNULEE);
+        return OrderResponse.from(order);
     }
 
     /**

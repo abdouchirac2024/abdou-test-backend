@@ -10,6 +10,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -39,5 +41,16 @@ public class OrderController {
                                                 @Valid @RequestBody CreateOrderRequest request) {
         OrderResponse body = orderService.create(principal.getId(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
+    }
+
+    /**
+     * PATCH et non DELETE : la commande n'est pas supprimée, elle change de
+     * statut et reste dans l'historique du client.
+     */
+    @PatchMapping("/{id}/cancel")
+    @Operation(summary = "Annuler une commande",
+            description = "Remet le stock en vente. Possible uniquement depuis le statut EN_ATTENTE")
+    public ResponseEntity<OrderResponse> cancel(@PathVariable Long id) {
+        return ResponseEntity.ok(orderService.cancel(id));
     }
 }
