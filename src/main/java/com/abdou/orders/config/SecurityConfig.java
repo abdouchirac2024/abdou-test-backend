@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -16,7 +15,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -64,17 +62,14 @@ public class SecurityConfig {
     }
 
     /**
-     * Relie la vérification du mot de passe à la table users : le
-     * CustomUserDetailsService charge le compte, BCrypt compare les hash.
+     * Expose l'AuthenticationManager pour que AuthService puisse l'injecter.
+     *
+     * <p>Aucun AuthenticationProvider n'est déclaré ici : Spring Security en
+     * construit un automatiquement dès qu'il trouve un unique bean
+     * {@code UserDetailsService} — notre CustomUserDetailsService — et un
+     * bean {@code PasswordEncoder}. En déclarer un explicitement faisait
+     * doublon et provoquait un avertissement au démarrage.
      */
-    @Bean
-    public DaoAuthenticationProvider authenticationProvider(UserDetailsService userDetailsService) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
-        provider.setPasswordEncoder(passwordEncoder());
-        return provider;
-    }
-
-    /** Expose l'AuthenticationManager pour que AuthService puisse l'injecter. */
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration)
             throws Exception {
