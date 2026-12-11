@@ -1,18 +1,24 @@
 package com.abdou.orders.config;
 
+import com.abdou.orders.security.JwtAuthFilter;
 import com.abdou.orders.security.RestAccessDeniedHandler;
 import com.abdou.orders.security.RestAuthenticationEntryPoint;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -35,13 +41,16 @@ public class SecurityConfig {
     private final List<String> allowedOrigins;
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
+    private final JwtAuthFilter jwtAuthFilter;
 
     public SecurityConfig(@Value("${app.cors.allowed-origins}") List<String> allowedOrigins,
                           RestAuthenticationEntryPoint authenticationEntryPoint,
-                          RestAccessDeniedHandler accessDeniedHandler) {
+                          RestAccessDeniedHandler accessDeniedHandler,
+                          JwtAuthFilter jwtAuthFilter) {
         this.allowedOrigins = allowedOrigins;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
+        this.jwtAuthFilter = jwtAuthFilter;
     }
 
     /**
@@ -52,6 +61,24 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    /**
+     * Relie la vérification du mot de passe à la table users : le
+     * CustomUserDetailsService charge le compte, BCrypt compare les hash.
+     */
+    @Bean
+    public DaoAuthenticationProvider authenticationProvider(UserDetailsService userDetailsService) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder());
+        return provider;
+    }
+
+    /** Expose l'AuthenticationManager pour que AuthService puisse l'injecter. */
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration)
+            throws Exception {
+        return configuration.getAuthenticationManager();
     }
 
     @Bean
@@ -78,7 +105,11 @@ public class SecurityConfig {
                         // Les requêtes preflight du navigateur n'ont pas de token.
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Tout le reste exige un token valide.
-                        .anyRequest().authenticated());
+                        .anyRequest().authenticated())
+                // Le filtre JWT s'exécute avant le filtre de connexion par
+                // formulaire : quand la chaîne arrive aux règles ci-dessus,
+                // l'utilisateur est déjà authentifié si son token est valide.
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

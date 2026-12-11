@@ -1,7 +1,8 @@
 package com.abdou.orders.auth;
 
+import com.abdou.orders.auth.dto.AuthResponse;
+import com.abdou.orders.auth.dto.LoginRequest;
 import com.abdou.orders.auth.dto.RegisterRequest;
-import com.abdou.orders.auth.dto.UserResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,9 +26,15 @@ public class AuthController {
 
     /** {@code @Valid} déclenche la validation du DTO : un corps invalide part en 400. */
     @PostMapping("/register")
-    @Operation(summary = "Créer un compte", description = "Crée un utilisateur avec le rôle USER")
-    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
-        UserResponse body = UserResponse.from(authService.register(request));
-        return ResponseEntity.status(HttpStatus.CREATED).body(body);
+    @Operation(summary = "Créer un compte",
+            description = "Crée un utilisateur avec le rôle USER et renvoie directement un jeton")
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    @PostMapping("/login")
+    @Operation(summary = "Se connecter", description = "Renvoie un jeton JWT valide")
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+        return ResponseEntity.ok(authService.login(request));
     }
 }
