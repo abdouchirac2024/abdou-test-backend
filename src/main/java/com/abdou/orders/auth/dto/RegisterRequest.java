@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
  * Corps de POST /api/auth/register. Les contraintes sont vérifiées par
  * {@code @Valid} dans le contrôleur, avant d'atteindre le service.
  */
+@StrongPassword
 public record RegisterRequest(
 
         @Schema(example = "Abdou Chirac")
