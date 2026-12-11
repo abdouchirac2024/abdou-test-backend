@@ -1,0 +1,111 @@
+package com.abdou.orders.order;
+
+import com.abdou.orders.common.exception.InsufficientStockException;
+import com.abdou.orders.common.exception.ResourceNotFoundException;
+import com.abdou.orders.order.dto.CreateOrderRequest;
+import com.abdou.orders.order.dto.OrderItemRequest;
+import com.abdou.orders.order.dto.OrderResponse;
+import com.abdou.orders.product.Product;
+import com.abdou.orders.product.ProductRepository;
+import com.abdou.orders.user.User;
+import com.abdou.orders.user.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Logique métier des commandes.
+ *
+ * <p>Ce service renvoie des DTO et non des entités, contrairement à
+ * {@code ProductService} : une commande porte des relations LAZY (son
+ * utilisateur, ses lignes, leurs produits) et {@code open-in-view} est
+ * désactivé. La conversion doit donc se faire pendant que la transaction
+ * est encore ouverte, sinon le contrôleur déclencherait une
+ * {@code LazyInitializationException}.
+ */
+@Service
+public class OrderService {
+
+    private final OrderRepository orderRepository;
+    private final ProductRepository productRepository;
+    private final UserRepository userRepository;
+
+    public OrderService(OrderRepository orderRepository,
+                        ProductRepository productRepository,
+                        UserRepository userRepository) {
+        this.orderRepository = orderRepository;
+        this.productRepository = productRepository;
+        this.userRepository = userRepository;
+    }
+
+    /**
+     * Crée une commande et décrémente le stock, le tout dans une seule
+     * transaction.
+     *
+     * <p>Le point délicat est la concurrence. Entre « je lis le stock » et
+     * « je l'écris », une autre commande peut passer et vendre les mêmes
+     * unités : les deux liraient 2 en stock, les deux accepteraient d'en
+     * vendre 2, et le stock finirait négatif. On charge donc les produits
+     * avec un verrou pessimiste ({@code SELECT ... FOR UPDATE}) : la
+     * deuxième transaction attend la fin de la première et relit un stock
+     * déjà à jour.
+     *
+     * <p>Si un seul produit manque, l'exception remonte et {@code @Transactional}
+     * annule tout : aucune ligne écrite, aucun stock décrémenté. Une commande
+     * est acceptée en entier ou pas du tout.
+     */
+    @Transactional
+    public OrderResponse create(Long userId, CreateOrderRequest request) {
+        Map<Long, Integer> quantities = groupQuantitiesByProduct(request.items());
+
+        // Les identifiants sont triés : deux commandes simultanées portant sur
+        // les mêmes produits les verrouillent dans le même ordre, ce qui évite
+        // qu'elles s'attendent mutuellement (interblocage).
+        List<Long> productIds = quantities.keySet().stream().sorted().toList();
+        List<Product> products = productRepository.findAllByIdForUpdate(productIds);
+
+        if (products.size() != productIds.size()) {
+            throw new ResourceNotFoundException("Produit", missingIds(productIds, products));
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur", userId));
+
+        Order order = new Order(user);
+        for (Product product : products) {
+            int requested = quantities.get(product.getId());
+
+            if (product.getStock() < requested) {
+                throw new InsufficientStockException(product.getName(), requested, product.getStock());
+            }
+
+            product.decreaseStock(requested);
+            order.addItem(new OrderItem(product, requested));
+        }
+
+        return OrderResponse.from(orderRepository.save(order));
+    }
+
+    /**
+     * Additionne les quantités d'un même produit envoyé sur plusieurs lignes.
+     * Sans ce regroupement, deux lignes du même produit passeraient chacune
+     * leur propre contrôle de stock : 2 × 3 unités seraient acceptées alors
+     * qu'il n'en reste que 4.
+     */
+    private Map<Long, Integer> groupQuantitiesByProduct(List<OrderItemRequest> items) {
+        Map<Long, Integer> quantities = new LinkedHashMap<>();
+        for (OrderItemRequest item : items) {
+            quantities.merge(item.productId(), item.quantity(), Integer::sum);
+        }
+        return quantities;
+    }
+
+    /** Les identifiants demandés qu'aucun produit en base ne porte. */
+    private List<Long> missingIds(List<Long> requested, List<Product> found) {
+        List<Long> foundIds = found.stream().map(Product::getId).toList();
+        return requested.stream().filter(id -> !foundIds.contains(id)).toList();
+    }
+}
