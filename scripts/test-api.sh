@@ -43,20 +43,24 @@ champ() { printf '%s' "$1" | python3 -c "import sys,json;d=json.load(sys.stdin, 
 echo
 echo "═══ 1. AUTHENTIFICATION ═══"
 SUFFIXE=$RANDOM
-r=$(appel POST /api/auth/register - "{\"email\":\"client$SUFFIXE@example.com\",\"password\":\"motdepasse123\"}")
+r=$(appel POST /api/auth/register - "{\"fullName\":\"Jean Client\",\"email\":\"client$SUFFIXE@example.com\",\"password\":\"motdepasse123\"}")
 verifie "Inscription USER" 201 "$(code "$r")"
+verifie "  nom complet renvoyé" "Jean Client" "$(champ "$(body "$r")" "['user']['fullName']")"
 USER_TOKEN=$(champ "$(body "$r")" "['token']")
 USER_ROLE=$(champ "$(body "$r")" "['user']['role']")
 verifie "Rôle forcé à USER à l'inscription" "USER" "$USER_ROLE"
 
-r=$(appel POST /api/auth/register - "{\"email\":\"client$SUFFIXE@example.com\",\"password\":\"motdepasse123\"}")
+r=$(appel POST /api/auth/register - "{\"fullName\":\"Jean Client\",\"email\":\"client$SUFFIXE@example.com\",\"password\":\"motdepasse123\"}")
 verifie "Inscription avec email déjà pris" 409 "$(code "$r")"
 verifie "  code d'erreur" "EMAIL_ALREADY_USED" "$(champ "$(body "$r")" "['error']")"
 
-r=$(appel POST /api/auth/register - '{"email":"pas-un-email","password":"court"}')
+r=$(appel POST /api/auth/register - '{"fullName":"","email":"pas-un-email","password":"court"}')
 verifie "Inscription avec données invalides" 400 "$(code "$r")"
 NB_DETAILS=$(champ "$(body "$r")" "['details'].__len__()")
-verifie "  champs fautifs listés dans details" "2" "$NB_DETAILS" "$(body "$r")"
+verifie "  champs fautifs listés dans details" "4" "$NB_DETAILS" "$(body "$r")"
+
+r=$(appel POST /api/auth/register - '{"email":"sansnom@example.com","password":"motdepasse123"}')
+verifie "Inscription sans nom complet" 400 "$(code "$r")"
 
 r=$(appel POST /api/auth/login - "{\"email\":\"client$SUFFIXE@example.com\",\"password\":\"faux\"}")
 verifie "Connexion avec mauvais mot de passe" 401 "$(code "$r")"
@@ -144,7 +148,7 @@ verifie "Commande sans jeton" 401 "$(code "$r")"
 
 echo
 echo "═══ 4. VISIBILITÉ ═══"
-r=$(appel POST /api/auth/register - "{\"email\":\"autre$SUFFIXE@example.com\",\"password\":\"motdepasse123\"}")
+r=$(appel POST /api/auth/register - "{\"fullName\":\"Awa Diallo\",\"email\":\"autre$SUFFIXE@example.com\",\"password\":\"motdepasse123\"}")
 AUTRE_TOKEN=$(champ "$(body "$r")" "['token']")
 
 r=$(appel GET "/api/orders/$OID" "$USER_TOKEN" -)
@@ -155,6 +159,7 @@ verifie "Un autre USER reçoit 404 (et non 403)" 404 "$(code "$r")"
 
 r=$(appel GET "/api/orders/$OID" "$ADMIN_TOKEN" -)
 verifie "L'ADMIN lit la commande d'autrui" 200 "$(code "$r")"
+verifie "  nom du client visible par l'ADMIN" "Jean Client" "$(champ "$(body "$r")" "['userFullName']")"
 
 r=$(appel GET /api/orders "$AUTRE_TOKEN" -)
 verifie "Liste du second USER vide" "0" "$(champ "$(body "$r")" "['totalElements']")"
