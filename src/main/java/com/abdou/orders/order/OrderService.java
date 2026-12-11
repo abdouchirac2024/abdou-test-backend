@@ -23,12 +23,12 @@ import java.util.Map;
 /**
  * Logique métier des commandes.
  *
- * <p>Ce service renvoie des DTO et non des entités, contrairement à
- * {@code ProductService} : une commande porte des relations LAZY (son
- * utilisateur, ses lignes, leurs produits) et {@code open-in-view} est
- * désactivé. La conversion doit donc se faire pendant que la transaction
- * est encore ouverte, sinon le contrôleur déclencherait une
- * {@code LazyInitializationException}.
+ * <p>Comme tous les services de l'application, celui-ci renvoie des DTO et
+ * jamais des entités. C'est ici une nécessité et pas seulement une
+ * convention : une commande porte des relations LAZY (son utilisateur, ses
+ * lignes, leurs produits) et {@code open-in-view} est désactivé. La
+ * conversion doit donc avoir lieu pendant que la transaction est ouverte,
+ * sinon le contrôleur déclencherait une {@code LazyInitializationException}.
  */
 @Service
 public class OrderService {

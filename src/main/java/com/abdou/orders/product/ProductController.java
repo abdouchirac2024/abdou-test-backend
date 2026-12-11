@@ -60,15 +60,16 @@ public class ProductController {
 
             @PageableDefault(size = 12, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
 
+        // Le service renvoie déjà des DTO : il ne reste qu'à les envelopper.
         return ResponseEntity.ok(PageResponse.from(
                 productService.search(search, minPrice, maxPrice, pageable),
-                ProductResponse::from));
+                response -> response));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Consulter un produit")
     public ResponseEntity<ProductResponse> getOne(@PathVariable Long id) {
-        return ResponseEntity.ok(ProductResponse.from(productService.getById(id)));
+        return ResponseEntity.ok(productService.getById(id));
     }
 
     /**
@@ -80,8 +81,7 @@ public class ProductController {
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Créer un produit", description = "Réservé au rôle ADMIN")
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
-        ProductResponse body = ProductResponse.from(productService.create(request));
-        return ResponseEntity.status(HttpStatus.CREATED).body(body);
+        return ResponseEntity.status(HttpStatus.CREATED).body(productService.create(request));
     }
 
     @PutMapping("/{id}")
@@ -89,7 +89,7 @@ public class ProductController {
     @Operation(summary = "Modifier un produit", description = "Réservé au rôle ADMIN")
     public ResponseEntity<ProductResponse> update(@PathVariable Long id,
                                                   @Valid @RequestBody ProductRequest request) {
-        return ResponseEntity.ok(ProductResponse.from(productService.update(id, request)));
+        return ResponseEntity.ok(productService.update(id, request));
     }
 
     @DeleteMapping("/{id}")
