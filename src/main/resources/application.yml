@@ -1,6 +1,10 @@
 server:
   # Render injecte la variable PORT ; 8080 en local.
   port: ${PORT:8080}
+  # Fait résoudre X-Forwarded-For par Spring : derrière un hébergeur,
+  # getRemoteAddr() renverrait sinon l'adresse du proxy pour tout le monde,
+  # et la limitation de tentatives serait partagée par tous les clients.
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -34,6 +38,10 @@ app:
   admin:
     email: ${ADMIN_EMAIL:admin@example.com}
     password: ${ADMIN_PASSWORD:}
+  rate-limit:
+    # Tentatives d'authentification autorisées par origine et par fenêtre.
+    max-attempts: ${RATE_LIMIT_MAX_ATTEMPTS:10}
+    window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:900}
 
 springdoc:
   swagger-ui:

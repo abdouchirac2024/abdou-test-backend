@@ -3,6 +3,7 @@ package com.abdou.orders.common.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -117,6 +118,21 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleInvalidOrderState(InvalidOrderStateException ex,
                                                             HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, "INVALID_ORDER_STATE", ex.getMessage(), request, List.of());
+    }
+
+    /**
+     * 429 : trop de tentatives depuis la même origine.
+     *
+     * <p>L'en-tête {@code Retry-After} est renseigné pour qu'un client
+     * correct sache quand réessayer au lieu de marteler l'API.
+     */
+    @ExceptionHandler(TooManyAttemptsException.class)
+    public ResponseEntity<ApiError> handleTooManyAttempts(TooManyAttemptsException ex,
+                                                          HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(ApiError.of(HttpStatus.TOO_MANY_REQUESTS.value(), "TOO_MANY_ATTEMPTS",
+                        ex.getMessage(), request.getRequestURI()));
     }
 
     /**
