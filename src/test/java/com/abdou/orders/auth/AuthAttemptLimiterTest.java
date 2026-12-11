@@ -48,6 +48,17 @@ class AuthAttemptLimiterTest {
     }
 
     @Test
+    @DisplayName("annonce le délai en minutes quand il dépasse une minute")
+    void annonce_le_delai_en_minutes() {
+        AuthAttemptLimiter limiter = new AuthAttemptLimiter(1, 900);
+        limiter.record("10.0.0.1");
+
+        assertThatThrownBy(() -> limiter.record("10.0.0.1"))
+                .hasMessageContaining("minutes")
+                .hasMessageNotContaining("secondes");
+    }
+
+    @Test
     @DisplayName("compte chaque origine séparément")
     void compte_par_origine() {
         AuthAttemptLimiter limiter = new AuthAttemptLimiter(2, 900);
