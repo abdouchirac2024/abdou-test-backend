@@ -105,6 +105,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "EMAIL_ALREADY_USED", ex.getMessage(), request, List.of());
     }
 
+    /** 409 : produit encore référencé par une commande. */
+    @ExceptionHandler(ProductInUseException.class)
+    public ResponseEntity<ApiError> handleProductInUse(ProductInUseException ex,
+                                                       HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, "PRODUCT_IN_USE", ex.getMessage(), request, List.of());
+    }
+
     /** 409 : transition de statut impossible sur une commande. */
     @ExceptionHandler(InvalidOrderStateException.class)
     public ResponseEntity<ApiError> handleInvalidOrderState(InvalidOrderStateException ex,
