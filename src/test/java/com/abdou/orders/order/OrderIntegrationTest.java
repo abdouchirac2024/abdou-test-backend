@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,6 +68,9 @@ class OrderIntegrationTest {
         registry.add("app.cors.allowed-origins", () -> "http://localhost:3000");
         registry.add("app.admin.email", () -> "admin@test.local");
         registry.add("app.admin.password", () -> "admin12345");
+        // Quota bas : on vérifie le mécanisme, pas la valeur de production.
+        registry.add("app.rate-limit.max-attempts", () -> "5");
+        registry.add("app.rate-limit.window-seconds", () -> "900");
     }
 
     @Autowired
@@ -254,6 +259,63 @@ class OrderIntegrationTest {
                 // L'ADMIN voit toutes les commandes : il lui faut le nom du client.
                 .andExpect(jsonPath("$.userFullName").value("Awa Diallo"))
                 .andExpect(jsonPath("$.userEmail").value("awa@example.com"));
+    }
+
+    @Test
+    @DisplayName("refuse un mot de passe trop courant")
+    void refuse_un_mot_de_passe_courant() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"Jean Faible","email":"faible@example.com","password":"motdepasse"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.details[0].field").value("password"));
+    }
+
+    @Test
+    @DisplayName("refuse un mot de passe dérivé de l'email")
+    void refuse_un_mot_de_passe_derive_de_l_email() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"Boris Martin","email":"boris@example.com","password":"boris2026"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("password"));
+    }
+
+    @Test
+    @DisplayName("bloque en 429 après trop de connexions ratées")
+    void bloque_apres_trop_de_tentatives() throws Exception {
+        String corps = """
+                {"email":"inexistant@example.com","password":"mauvaisMotDePasse"}""";
+
+        // Adresse dédiée : la limitation compte par origine, et ce test
+        // épuise volontairement son quota. Le partager avec les autres tests
+        // les ferait échouer en 429 pour une raison sans rapport.
+        RequestPostProcessor attaquant = request -> {
+            request.setRemoteAddr("203.0.113.7");
+            return request;
+        };
+
+        // Les 5 premières échouent normalement en 401.
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/api/auth/login")
+                            .with(attaquant)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(corps))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        // La sixième est refusée avant même d'être vérifiée.
+        mockMvc.perform(post("/api/auth/login")
+                        .with(attaquant)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corps))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error").value("TOO_MANY_ATTEMPTS"))
+                // Retry-After indique au client quand réessayer.
+                .andExpect(header().exists("Retry-After"));
     }
 
     @Test

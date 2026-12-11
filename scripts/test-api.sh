@@ -71,6 +71,13 @@ verifie "Connexion ADMIN (compte créé au démarrage)" 200 "$(code "$r")"
 ADMIN_TOKEN=$(champ "$(body "$r")" "['token']")
 verifie "  rôle ADMIN" "ADMIN" "$(champ "$(body "$r")" "['user']['role']")"
 
+r=$(appel POST /api/auth/register - '{"fullName":"Jean Faible","email":"faible'$SUFFIXE'@example.com","password":"motdepasse"}')
+verifie "Mot de passe trop courant refusé" 400 "$(code "$r")"
+verifie "  champ signalé" "password" "$(champ "$(body "$r")" "['details'][0]['field']")"
+
+r=$(appel POST /api/auth/register - '{"fullName":"Boris Martin","email":"boris'$SUFFIXE'@example.com","password":"boris'$SUFFIXE'"}')
+verifie "Mot de passe dérivé de l'email refusé" 400 "$(code "$r")"
+
 echo
 echo "═══ 2. PRODUITS ═══"
 r=$(appel POST /api/products "$ADMIN_TOKEN" '{"name":"Clavier mécanique","description":"87 touches","price":49.90,"stock":10}')
@@ -210,7 +217,20 @@ r=$(appel GET /api/orders "$EXPIRE" -)
 verifie "Jeton expiré / signature invalide" 401 "$(code "$r")"
 
 echo
-echo "═══ 8. DOCUMENTATION ═══"
+echo "═══ 8. LIMITATION DES TENTATIVES ═══"
+# Les connexions réussies remettant le compteur à zéro, on enchaîne des échecs.
+DERNIER=""
+for i in $(seq 1 11); do
+  DERNIER=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/auth/login" \
+    -H 'Content-Type: application/json' -d '{"email":"force-brute@example.com","password":"faux"}')
+done
+verifie "11e tentative ratée bloquée" 429 "$DERNIER"
+RA=$(curl -s -D - -o /dev/null -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' \
+  -d '{"email":"force-brute@example.com","password":"faux"}' | grep -ci "^retry-after")
+verifie "  en-tête Retry-After présent" "1" "$RA"
+
+echo
+echo "═══ 9. DOCUMENTATION ═══"
 C=$(curl -s -o /dev/null -w '%{http_code}' -L "$BASE/swagger-ui.html")
 verifie "Swagger UI accessible" 200 "$C"
 C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/v3/api-docs")
