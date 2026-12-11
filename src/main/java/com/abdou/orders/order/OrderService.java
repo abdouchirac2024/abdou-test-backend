@@ -8,8 +8,11 @@ import com.abdou.orders.order.dto.OrderItemRequest;
 import com.abdou.orders.order.dto.OrderResponse;
 import com.abdou.orders.product.Product;
 import com.abdou.orders.product.ProductRepository;
+import com.abdou.orders.security.UserPrincipal;
 import com.abdou.orders.user.User;
 import com.abdou.orders.user.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -106,9 +109,8 @@ public class OrderService {
      * doivent se mettre en file.
      */
     @Transactional
-    public OrderResponse cancel(Long orderId) {
-        Order order = orderRepository.findWithItemsById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Commande", orderId));
+    public OrderResponse cancel(UserPrincipal caller, Long orderId) {
+        Order order = findVisibleOrder(caller, orderId);
 
         if (order.getStatus() != OrderStatus.EN_ATTENTE) {
             throw new InvalidOrderStateException(
@@ -128,6 +130,45 @@ public class OrderService {
 
         order.setStatus(OrderStatus.ANNULEE);
         return OrderResponse.from(order);
+    }
+
+    /**
+     * Liste les commandes : les siennes pour un USER, toutes pour un ADMIN.
+     * Le filtrage est fait ici et non par un paramètre de requête, sinon il
+     * suffirait d'appeler {@code ?userId=autre} pour lire les commandes
+     * d'autrui.
+     */
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> list(UserPrincipal caller, Pageable pageable) {
+        Page<Order> orders = caller.isAdmin()
+                ? orderRepository.findAll(pageable)
+                : orderRepository.findByUserId(caller.getId(), pageable);
+
+        return orders.map(OrderResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOne(UserPrincipal caller, Long orderId) {
+        return OrderResponse.from(findVisibleOrder(caller, orderId));
+    }
+
+    /**
+     * Charge une commande en refusant celles qui ne regardent pas l'appelant.
+     *
+     * <p>Le refus est un 404 et non un 403 : répondre « interdit » confirmerait
+     * que la commande existe, et un utilisateur pourrait énumérer les
+     * identifiants pour deviner le volume de commandes du site. Pour lui,
+     * une commande qui ne lui appartient pas n'existe tout simplement pas.
+     */
+    private Order findVisibleOrder(UserPrincipal caller, Long orderId) {
+        Order order = orderRepository.findWithItemsById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Commande", orderId));
+
+        if (!caller.isAdmin() && !order.getUser().getId().equals(caller.getId())) {
+            throw new ResourceNotFoundException("Commande", orderId);
+        }
+
+        return order;
     }
 
     /**
