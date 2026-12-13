@@ -13,20 +13,36 @@ Frontend associé : [abdou-test-frontend](https://github.com/abdouchirac2024/abd
 
 | | |
 |---|---|
-| API en ligne | _à compléter après déploiement_ |
-| Swagger | _à compléter après déploiement_ |
-| Frontend | _à compléter après déploiement_ |
+| **API en ligne** | https://abdou-test-api.onrender.com |
+| **Swagger** | https://abdou-test-api.onrender.com/swagger-ui.html |
+| **Frontend** | https://abdou-test-frontend.vercel.app |
 
 ### Comptes de démonstration
 
 | Rôle | Email | Mot de passe |
 |---|---|---|
-| ADMIN | `admin@example.com` | _communiqué séparément_ |
-| USER | à créer via `POST /api/auth/register` | — |
+| USER | `client@example.com` | `TourEiffel42` |
+| ADMIN | `admin@example.com` | _transmis avec les liens_ |
 
-> **Démarrage à froid.** L'API est hébergée sur un plan gratuit : le service s'arrête
-> après 15 minutes sans trafic. Le tout premier appel peut donc prendre environ
-> une minute, le temps que le conteneur redémarre. Les suivants sont immédiats.
+> Les identifiants administrateur ne figurent pas dans ce dépôt public : ils donnent
+> le droit de créer et supprimer des produits. Ils sont transmis séparément, avec les
+> liens. N'importe qui peut en revanche créer son propre compte `USER` depuis la page
+> d'inscription.
+
+**Pour essayer l'API directement :** ouvrez Swagger, appelez `POST /api/auth/login`,
+copiez le champ `token`, puis cliquez sur **Authorize** en haut à droite et collez-le.
+
+> **Démarrage à froid.** L'API est hébergée sur le plan gratuit de Render : le service
+> s'arrête après 15 minutes sans trafic. Le tout premier appel peut donc prendre
+> jusqu'à une minute, le temps que le conteneur redémarre. Les suivants sont immédiats.
+>
+> **La base gratuite expire le 12 janvier 2027.** Au-delà, il faudrait la recréer ou
+> basculer `DB_URL` vers un autre hébergeur — le code n'aurait rien à changer.
+>
+> **Une connexion prend environ une seconde, et c'est voulu.** Le temps est consommé
+> par BCrypt, délibérément lent pour rendre une attaque par force brute coûteuse.
+> Sur les 0,1 CPU du plan gratuit, cela se voit ; l'accélérer reviendrait à affaiblir
+> le hachage.
 
 ---
 
