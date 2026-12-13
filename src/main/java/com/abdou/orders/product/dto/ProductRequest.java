@@ -22,11 +22,15 @@ public record ProductRequest(
         @Size(max = 2000, message = "La description ne doit pas dépasser 2000 caractères")
         String description,
 
-        @Schema(example = "49.90")
+        @Schema(example = "39000", description = "Montant en francs CFA (XAF)")
         @NotNull(message = "Le prix est obligatoire")
         @DecimalMin(value = "0.0", message = "Le prix ne peut pas être négatif")
         // Borne le format sur celui de la colonne NUMERIC(12,2) : sans cela,
         // la base rejetterait la valeur avec une erreur technique illisible.
+        //
+        // Deux décimales restent acceptées bien que le FCFA n'en utilise pas :
+        // la contrainte décrit la colonne, pas la devise. Si l'application
+        // passait un jour à une monnaie décimale, rien ne serait à migrer.
         @Digits(integer = 10, fraction = 2, message = "Le prix doit avoir au plus 2 décimales")
         BigDecimal price,
 
