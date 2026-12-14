@@ -126,6 +126,7 @@ lancer le dossier 1, puis 2, puis 3.
 | `POST` | `/api/orders` | USER connecté |
 | `GET` | `/api/orders` | ses commandes ; toutes pour l'ADMIN |
 | `GET` | `/api/orders/{id}` | propriétaire ou ADMIN |
+| `PATCH` | `/api/orders/{id}/pay` | **ADMIN** — constate l'encaissement |
 | `PATCH` | `/api/orders/{id}/cancel` | propriétaire ou ADMIN |
 
 ---
@@ -162,6 +163,26 @@ Deux précautions complémentaires :
 
 Si un seul produit manque, l'exception remonte et la transaction est annulée en
 entier : une commande est acceptée complètement ou pas du tout.
+
+### Cycle de vie d'une commande
+
+```
+            ┌──────────────┐
+            │  EN_ATTENTE  │   stock déjà décrémenté
+            └──────┬───────┘
+          ADMIN    │    propriétaire ou ADMIN
+         ┌─────────┴─────────┐
+         ▼                   ▼
+    ┌─────────┐        ┌──────────┐
+    │  PAYEE  │        │ ANNULEE  │  stock remis en vente
+    └─────────┘        └──────────┘
+       final               final
+```
+
+Le paiement est **réservé à l'ADMIN** : c'est lui qui constate l'encaissement, un
+client ne peut pas se déclarer payeur. Il ne touche pas au stock, déjà décrémenté à
+la création. Une commande `ANNULEE` n'est pas payable — elle a rendu son stock, la
+payer vendrait une marchandise remise en rayon.
 
 ### Annulation
 
@@ -254,9 +275,10 @@ pouvoir faire tomber l'API.
 - **Pas de rafraîchissement de jeton.** Le JWT dure une heure, après quoi il faut se
   reconnecter. Un *refresh token* serait la suite logique, mais il demande un stockage
   côté serveur et une stratégie de révocation qui dépassent le cadre du test.
-- **Pas de passage au statut `PAYEE`.** Le statut existe et l'annulation en tient
-  compte, mais aucune route ne déclenche le paiement : cela supposerait un prestataire
-  de paiement.
+- **Aucun prestataire de paiement.** `PATCH /api/orders/{id}/pay` fait passer une
+  commande à `PAYEE`, mais c'est l'ADMIN qui **constate** l'encaissement — il n'y a
+  pas de transaction bancaire réelle. Brancher un prestataire supposerait des webhooks
+  et une réconciliation.
 - **Pas de mise à jour partielle des produits.** `PUT` remplace le produit entier ;
   un `PATCH` serait plus pratique côté frontend.
 - **Pas de rôle intermédiaire.** Deux rôles seulement, comme demandé.
