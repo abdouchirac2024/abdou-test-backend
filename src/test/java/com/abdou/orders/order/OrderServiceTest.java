@@ -246,6 +246,73 @@ class OrderServiceTest {
     }
 
     @Nested
+    @DisplayName("Paiement d'une commande")
+    class Paiement {
+
+        @Test
+        @DisplayName("fait passer une commande EN_ATTENTE à PAYEE")
+        void marque_payee() {
+            Order order = orderOf(client, clavier, 2);
+            when(orderRepository.findWithItemsById(5L)).thenReturn(Optional.of(order));
+
+            OrderResponse response = orderService.markAsPaid(adminPrincipal, 5L);
+
+            assertThat(response.status()).isEqualTo(OrderStatus.PAYEE);
+        }
+
+        @Test
+        @DisplayName("ne touche pas au stock : il est déjà décrémenté")
+        void ne_touche_pas_au_stock() {
+            Order order = orderOf(client, clavier, 2);
+            when(orderRepository.findWithItemsById(5L)).thenReturn(Optional.of(order));
+
+            orderService.markAsPaid(adminPrincipal, 5L);
+
+            assertThat(clavier.getStock()).isEqualTo(5);
+            verify(productRepository, never()).findAllByIdForUpdate(anyList());
+        }
+
+        @Test
+        @DisplayName("refuse de payer deux fois")
+        void refuse_si_deja_payee() {
+            Order order = orderOf(client, clavier, 2);
+            order.setStatus(OrderStatus.PAYEE);
+            when(orderRepository.findWithItemsById(5L)).thenReturn(Optional.of(order));
+
+            assertThatThrownBy(() -> orderService.markAsPaid(adminPrincipal, 5L))
+                    .isInstanceOf(InvalidOrderStateException.class)
+                    .hasMessageContaining("PAYEE");
+        }
+
+        @Test
+        @DisplayName("refuse de payer une commande annulée")
+        void refuse_si_annulee() {
+            Order order = orderOf(client, clavier, 2);
+            order.setStatus(OrderStatus.ANNULEE);
+            when(orderRepository.findWithItemsById(5L)).thenReturn(Optional.of(order));
+
+            // Le stock a été remis en vente : payer vendrait une marchandise
+            // déjà remise en rayon.
+            assertThatThrownBy(() -> orderService.markAsPaid(adminPrincipal, 5L))
+                    .isInstanceOf(InvalidOrderStateException.class)
+                    .hasMessageContaining("ANNULEE");
+        }
+
+        @Test
+        @DisplayName("une commande payée ne peut plus être annulée")
+        void payee_puis_annulation_refusee() {
+            Order order = orderOf(client, clavier, 2);
+            when(orderRepository.findWithItemsById(5L)).thenReturn(Optional.of(order));
+
+            orderService.markAsPaid(adminPrincipal, 5L);
+
+            assertThatThrownBy(() -> orderService.cancel(clientPrincipal, 5L))
+                    .isInstanceOf(InvalidOrderStateException.class);
+            assertThat(clavier.getStock()).isEqualTo(5);
+        }
+    }
+
+    @Nested
     @DisplayName("Visibilité des commandes")
     class Visibilite {
 

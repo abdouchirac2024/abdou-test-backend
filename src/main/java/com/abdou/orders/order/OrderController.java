@@ -13,6 +13,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -58,6 +59,19 @@ public class OrderController {
     public ResponseEntity<OrderResponse> cancel(@AuthenticationPrincipal UserPrincipal principal,
                                                 @PathVariable Long id) {
         return ResponseEntity.ok(orderService.cancel(principal, id));
+    }
+
+    /**
+     * Réservé à l'ADMIN : c'est lui qui constate l'encaissement. Un client
+     * ne peut pas déclarer sa propre commande payée.
+     */
+    @PatchMapping("/{id}/pay")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Marquer une commande comme payée",
+            description = "Réservé au rôle ADMIN. Possible uniquement depuis le statut EN_ATTENTE")
+    public ResponseEntity<OrderResponse> markAsPaid(@AuthenticationPrincipal UserPrincipal principal,
+                                                    @PathVariable Long id) {
+        return ResponseEntity.ok(orderService.markAsPaid(principal, id));
     }
 
     @GetMapping

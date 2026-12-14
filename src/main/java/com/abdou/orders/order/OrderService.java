@@ -133,6 +133,31 @@ public class OrderService {
     }
 
     /**
+     * Marque une commande comme payée. Réservé à l'ADMIN : c'est lui qui
+     * constate l'encaissement, le client ne peut pas se déclarer payeur.
+     *
+     * <p>Le stock n'est pas touché : il a déjà été décrémenté à la création
+     * de la commande. Payer ne fait que constater l'encaissement.
+     *
+     * <p>Seule une commande EN_ATTENTE est payable. Une commande ANNULEE a
+     * rendu son stock — la payer vendrait une marchandise remise en rayon.
+     * Une commande déjà PAYEE ne doit pas pouvoir l'être deux fois.
+     */
+    @Transactional
+    public OrderResponse markAsPaid(UserPrincipal caller, Long orderId) {
+        Order order = findVisibleOrder(caller, orderId);
+
+        if (order.getStatus() != OrderStatus.EN_ATTENTE) {
+            throw new InvalidOrderStateException(
+                    "Seule une commande EN_ATTENTE peut être marquée payée ; celle-ci est %s"
+                            .formatted(order.getStatus()));
+        }
+
+        order.setStatus(OrderStatus.PAYEE);
+        return OrderResponse.from(order);
+    }
+
+    /**
      * Liste les commandes : les siennes pour un USER, toutes pour un ADMIN.
      * Le filtrage est fait ici et non par un paramètre de requête, sinon il
      * suffirait d'appeler {@code ?userId=autre} pour lire les commandes

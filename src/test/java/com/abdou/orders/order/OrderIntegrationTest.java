@@ -168,6 +168,52 @@ class OrderIntegrationTest {
     }
 
     @Test
+    @DisplayName("l'ADMIN marque une commande payée, le client ne le peut pas")
+    void paiement_reserve_a_l_admin() throws Exception {
+        Long productId = createProduct("Imprimante", "95000", 5);
+        String userToken = registerAndLogin("client7@example.com");
+
+        String response = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderBody(productId, 1)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("EN_ATTENTE"))
+                .andReturn().getResponse().getContentAsString();
+
+        long orderId = objectMapper.readTree(response).get("id").asLong();
+
+        // Le client ne peut pas déclarer sa propre commande payée.
+        mockMvc.perform(patch("/api/orders/{id}/pay", orderId)
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("FORBIDDEN"));
+
+        // L'ADMIN, si.
+        mockMvc.perform(patch("/api/orders/{id}/pay", orderId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAYEE"));
+
+        // Le stock n'a pas bougé : il avait déjà été décrémenté à la commande.
+        assertThat(productRepository.findById(productId).orElseThrow().getStock()).isEqualTo(4);
+
+        // Payer deux fois est refusé.
+        mockMvc.perform(patch("/api/orders/{id}/pay", orderId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("INVALID_ORDER_STATE"));
+
+        // Et une commande payée ne peut plus être annulée.
+        mockMvc.perform(patch("/api/orders/{id}/cancel", orderId)
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("INVALID_ORDER_STATE"));
+
+        assertThat(productRepository.findById(productId).orElseThrow().getStock()).isEqualTo(4);
+    }
+
+    @Test
     @DisplayName("un USER ne voit pas la commande d'un autre, l'ADMIN voit tout")
     void visibilite_selon_le_role() throws Exception {
         Long productId = createProduct("Casque", "89.00", 10);
